@@ -11,6 +11,7 @@ mod compare;
 mod convert_preview;
 mod formatting;
 mod indentation;
+mod preview_select;
 mod status_menus;
 
 fn set_lang(t: &TestApp, l: Lang) {

@@ -9,6 +9,13 @@ impl App {
     /// Runs a edit command; commands of other areas are ignored.
     pub fn exec_edit(&mut self, c: Command) {
         use Command::*;
+        if self.focus == crate::app::Focus::Preview && self.preview_visible() {
+            match c {
+                Cut | Copy => return self.copy_preview_selection(),
+                SelectAll => return self.select_all_preview(),
+                _ => {}
+            }
+        }
         match c {
             Undo => {
                 if self.doc_mut().editor.undo() {

@@ -66,22 +66,92 @@ impl App {
     }
 
     /// Shift+F10 or the Menu key: the editor's context menu, at the caret.
+    /// In the preview: the focused link's menu at the link, or the preview's menu.
     pub fn keyboard_context_menu(&mut self) {
+        if self.focus == Focus::Preview
+            && let Some(pane) = self.geom.preview
+        {
+            let link = self.preview.focus_link.and_then(|i| self.preview.links.get(i).map(|(r, _)| (i, *r)));
+            match link {
+                Some((i, r)) => {
+                    self.popup_below(RectF::xywh(pane.l + r.l, pane.t + r.t - self.preview.scroll, 0.0, r.h()));
+                    self.preview_link_menu(i);
+                }
+                None => {
+                    self.popup_below(RectF::xywh(pane.l + 20.0, pane.t, 0.0, 20.0));
+                    self.preview_context_menu();
+                }
+            }
+            return;
+        }
         if self.focus != Focus::Editor || self.keys.is_some() || self.compare.is_some() {
             return;
         }
         let r = self.caret_rects.first().copied().filter(|r| self.geom.text.contains(r.l, r.t)).unwrap_or(RectF::xywh(self.geom.text.l, self.geom.text.t, 0.0, 0.0));
+        self.popup_below(r);
+        self.text_context_menu();
+    }
+
+    /// Makes the next popup menu open below the left edge of `r` (window DIPs).
+    fn popup_below(&mut self, r: RectF) {
         let mut pt = windows::Win32::Foundation::POINT { x: (r.l * self.scale) as i32, y: (r.b * self.scale) as i32 };
         unsafe {
             let _ = windows::Win32::Graphics::Gdi::ClientToScreen(self.hwnd, &mut pt);
         }
         self.popup_at = Some((pt.x, pt.y));
-        self.text_context_menu();
+    }
+
+    /// Right-click in the Markdown preview: copy its selection or select all of it.
+    pub fn preview_context_menu(&mut self) {
+        self.focus = Focus::Preview;
+        self.invalidate();
+        self.popup_commands(&[Some(Command::Copy), None, Some(Command::SelectAll)]);
+    }
+
+    /// A click on link `i` of the preview: Ctrl+click opens it, a plain click (or a right-click)
+    /// shows its menu. A link within the document acts as before, without a menu.
+    pub fn click_preview_link(&mut self, i: usize, ctrl: bool) {
+        if ctrl || self.preview.links.get(i).is_some_and(|(_, u)| u.starts_with('#')) {
+            self.open_preview_link(i);
+        } else {
+            self.preview_link_menu(i);
+        }
+    }
+
+    /// The menu of link `i`: Open in Browser and Copy Link Address for a web or mail link, Open
+    /// File for a file next to the document. A link within the document has none: the
+    /// preview's own menu shows instead.
+    pub fn preview_link_menu(&mut self, i: usize) {
+        let Some(url) = self.preview.links.get(i).map(|(_, u)| u.clone()) else { return };
+        if url.starts_with('#') {
+            self.preview_context_menu();
+            return;
+        }
+        self.focus = Focus::Preview;
+        self.preview.focus_link = Some(i);
+        self.invalidate();
+        let web = crate::app::preview::is_web_link(&url);
+        let labels: Vec<String> = if web { vec!["Open in Browser\tCtrl+Click".into(), "Copy Link Address".into()] } else { vec!["Open File\tCtrl+Click".into()] };
+        let menu = crate::ui::menu::build_list_popup(&labels, 1);
+        match self.track_popup_menu(menu) {
+            1 => self.open_preview_link(i),
+            2 if !platform::clipboard_set(self.hwnd, &url) => self.set_status(platform::CLIPBOARD_BUSY),
+            _ => {}
+        }
     }
 
     fn popup_commands(&mut self, items: &[Option<Command>]) {
         let menu = crate::ui::menu::build_popup(items, &self.keymap);
         crate::ui::menu::update_states(menu, &|id| self.menu_checked(id), &|id| self.menu_enabled(id));
+        let id = self.track_popup_menu(menu);
+        if id != 0 {
+            self.on_menu_command(id as u16);
+        }
+    }
+
+    /// Shows `menu` at the pointer (or at `popup_at`), destroys it and returns the chosen id
+    /// (0 when dismissed).
+    fn track_popup_menu(&mut self, menu: HMENU) -> u32 {
         let mut pt = windows::Win32::Foundation::POINT::default();
         unsafe {
             let _ = GetCursorPos(&mut pt);
@@ -93,9 +163,7 @@ impl App {
         unsafe {
             let _ = DestroyMenu(menu);
         }
-        if id != 0 {
-            self.on_menu_command(id as u16);
-        }
+        id
     }
 
     pub fn on_menu_command(&mut self, id: u16) {

@@ -99,8 +99,15 @@ picked from the file name or content; click the language in the status bar to ch
 
 Ctrl+Shift+M, or the preview button at the right end of the tab bar (shown for Markdown
 documents), shows a live preview next to the document. Drag the divider to resize it
-(`markdown_preview_width`). Clicking a link opens it in your browser; this is the only time
-Lightpad uses the network.
+(`markdown_preview_width`). Clicking a web or mail link shows a menu with **Open in Browser** and
+**Copy Link Address**; a link to a file next to the document shows **Open File**. Ctrl+click
+opens either directly. A link within the document (`#heading`, using GitHub's heading anchors such as
+`#getting-started`) scrolls the preview and the editor to that heading. With the keyboard, Tab moves between links, Enter opens one and Shift+F10 shows its
+menu. Opening a link in your browser is the only time Lightpad uses the network.
+
+Text in the preview can be selected with the mouse (double-click selects a word, triple-click
+a paragraph; Shift+click extends the selection) and copied with Ctrl+C or the right-click menu.
+Ctrl+A selects the whole preview once it has focus.
 
 ## Encodings and line endings
 

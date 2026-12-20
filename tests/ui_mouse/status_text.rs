@@ -153,7 +153,8 @@ fn cursor_shapes() {
         let p = a.geom.preview.unwrap();
         let (lr, _) = a.preview.links[0].clone();
         assert_eq!(a.cursor_for(p.l + (lr.l + lr.r) / 2.0, p.t + (lr.t + lr.b) / 2.0 - a.preview.scroll), IDC_HAND);
-        assert_eq!(a.cursor_for(p.r - 5.0, p.b - 5.0), IDC_ARROW);
+        // Preview text can be selected.
+        assert_eq!(a.cursor_for(p.r - 5.0, p.b - 5.0), IDC_IBEAM);
         a.mouse.selecting = true;
         assert_eq!(a.cursor_for(1.0, 1.0), IDC_IBEAM);
         a.mouse.selecting = false;

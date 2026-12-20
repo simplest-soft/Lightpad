@@ -75,11 +75,11 @@ impl App {
         if !self.begin_frame() {
             return;
         }
+        self.paint_content();
         self.paint_tabs();
         if self.find.bar_height() > 0.0 {
             self.paint_find_bar();
         }
-        self.paint_content();
         if let Some(s) = self.geom.status {
             self.paint_status(s);
         }

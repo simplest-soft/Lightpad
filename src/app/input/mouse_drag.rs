@@ -84,6 +84,8 @@ impl App {
             self.drag_hscroll_thumb(x - grab);
         } else if self.mouse.selecting {
             self.drag_selection(x, y);
+        } else if self.preview.dragging {
+            self.drag_preview_selection(x, y);
         } else {
             return false;
         }

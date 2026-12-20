@@ -20,8 +20,10 @@ fn preview_links_open_files_next_to_the_document() {
             let p = a.geom.preview.unwrap();
             let (x, y) = (p.l + (r.l + r.r) / 2.0, p.t + (r.t + r.b) / 2.0 - a.preview.scroll);
             assert!(matches!(a.area_at(x, y), Area::PreviewLink(_)));
+            // Ctrl+click opens a link straight away (a plain click shows its menu).
             forget_click(a);
-            press(a, Button::Left, x, y);
+            a.on_mouse_down(Button::Left, x, y, true, false, false);
+            a.on_mouse_up(Button::Left, x, y);
         });
     }
     assert!(t.titles().iter().any(|x| x.contains("other.md")), "{:?}", t.titles());

@@ -56,7 +56,10 @@ fn markdown_preview_renders_and_opens_links() {
         let (x, y) = (p.l + (r.l + r.r) / 2.0, p.t + (r.t + r.b) / 2.0 - a.preview.scroll);
         a.on_mouse_move(x, y);
         assert_eq!(a.preview.hover_link, Some(0));
+        // A click offers to open the link.
+        testkit::expect(Prompt::Popup("Open in Browser".into()));
         a.on_mouse_down(Button::Left, x, y, false, false, false);
+        a.on_mouse_up(Button::Left, x, y);
     });
     assert_eq!(testkit::opened(), vec!["https://example.com"]);
     // Dragging the divider resizes the panes and saves the setting once.
@@ -105,4 +108,28 @@ fn explorer_menu_toggle_uses_a_scratch_key() {
     assert!(!testkit::take_messages().is_empty(), "no error shown");
     testkit::set_registry_root(None);
     let _ = windows_delete_tree(&format!("Software\\LightpadTest\\{}", std::process::id()));
+}
+
+#[test]
+fn scrolled_preview_text_stays_inside_its_pane() {
+    let t = TestApp::new();
+    let para = "word ".repeat(400);
+    t.set_text(&format!("# Title\n\n{para}\n\nend\n"));
+    set_lang(&t, Lang::Markdown);
+    t.key("Ctrl+Shift+M");
+    // The tab bar just above the preview, before scrolling.
+    let band = |a: &mut lightpad::app::App| {
+        a.render();
+        let p = a.geom.preview.unwrap();
+        (0..((p.w() - 4.0) as i32)).map(|x| a.surface.pixel(((p.l + 2.0 + x as f32) * a.scale) as i32, ((p.t - 2.0) * a.scale) as i32)).collect::<Vec<_>>()
+    };
+    let before = t.with(|a| band(a));
+    // Scroll so that a line of the long paragraph straddles the top of the pane.
+    let after = t.with(|a| {
+        a.preview.scroll = 107.0;
+        let v = band(a);
+        assert_eq!(a.preview.scroll, 107.0);
+        v
+    });
+    assert_eq!(before, after, "preview text was drawn above its pane");
 }

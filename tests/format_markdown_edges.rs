@@ -113,3 +113,15 @@ fn markdown_inline_edges() {
     let deep = format!("{}x{}", "[".repeat(20), "](u)".repeat(20));
     assert!(markdown::plain(&markdown::inline(&deep)).contains('x'));
 }
+
+#[test]
+fn heading_and_link_anchors_follow_github() {
+    assert_eq!(markdown::heading_anchor("  Getting Started!  "), "getting-started");
+    assert_eq!(markdown::heading_anchor("C++ & Rust: A_B-c  d"), "c--rust-a_b-c--d");
+    assert_eq!(markdown::heading_anchor("Café ÜBER"), "café-über");
+    let a = markdown::unique_anchors(["usage", "intro", "usage", "usage"].map(String::from));
+    assert_eq!(a, ["usage", "intro", "usage-1", "usage-2"]);
+    assert_eq!(markdown::link_anchor("Caf%C3%A9%20Notes"), "café notes");
+    // A lone or malformed escape is kept as written.
+    assert_eq!(markdown::link_anchor("100%-%zz%4"), "100%-%zz%4");
+}

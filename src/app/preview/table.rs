@@ -64,7 +64,7 @@ impl Builder<'_> {
             x += width;
         }
         if is_head {
-            self.items.insert(first_item, PItem::Fill { r: RectF::new(table.x, top, table.x + table.width(), top + row_h), fill: Fill::HeaderBg });
+            self.insert_fill(first_item, RectF::new(table.x, top, table.x + table.width(), top + row_h), Fill::HeaderBg);
         }
         self.table_grid(table, top, row_h);
         top + row_h

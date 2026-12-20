@@ -17,7 +17,8 @@ impl App {
             || self.mouse.dragging_vscroll.is_some()
             || self.mouse.dragging_hscroll.is_some()
             || self.mouse.drag_tab.is_some()
-            || self.mouse.dragging_compare_scroll;
+            || self.mouse.dragging_compare_scroll
+            || self.preview.dragging;
         if self.mouse.dragging_divider {
             // Persist the split once, when the drag ends.
             self.save_setting("markdown_preview_width", serde_json::json!((self.settings.markdown_preview_width * 1000.0).round() / 1000.0));
@@ -28,6 +29,7 @@ impl App {
         self.mouse.dragging_hscroll = None;
         self.mouse.dragging_compare_scroll = false;
         self.mouse.drag_tab = None;
+        self.preview.dragging = false;
         if had {
             unsafe {
                 let _ = ReleaseCapture();

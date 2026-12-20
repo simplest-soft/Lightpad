@@ -73,7 +73,10 @@ impl Builder<'_> {
     /// Lays out a node at (x, y) with width w; returns the y after it.
     pub(super) fn node(&mut self, n: &Node, x: f32, y: f32, w: f32, depth: usize) -> f32 {
         match &n.block {
-            Block::Heading(level, runs) => self.heading(*level, runs, x, y, w),
+            Block::Heading(level, runs) => {
+                self.headings.push((crate::markdown::heading_anchor(&crate::markdown::plain(runs)), y, n.line));
+                self.heading(*level, runs, x, y, w)
+            }
             Block::Para(runs) => {
                 let fmt = self.f.body.clone();
                 y + self.runs(runs, &fmt, x, y, w, self.pal.fg) + GAP
@@ -107,7 +110,7 @@ impl Builder<'_> {
         let fmt = self.f.mono.clone();
         let idx = self.items.len();
         let h = self.plain(if text.is_empty() { " " } else { text }, &fmt, x + 10.0, y + 8.0, w - 20.0, SLOT_FG);
-        self.items.insert(idx, PItem::Fill { r: RectF::new(x, y, x + w, y + h + 16.0), fill: Fill::CodeBg });
+        self.insert_fill(idx, RectF::new(x, y, x + w, y + h + 16.0), Fill::CodeBg);
         y + h + 16.0 + GAP
     }
 
@@ -119,7 +122,7 @@ impl Builder<'_> {
             bottom = self.node(c, x + 16.0, bottom, w - 16.0, depth + 1);
         }
         let end = (bottom - GAP).max(y + 4.0);
-        self.items.insert(bar_idx, PItem::Fill { r: RectF::new(x, y, x + 4.0, end), fill: Fill::QuoteBar });
+        self.insert_fill(bar_idx, RectF::new(x, y, x + 4.0, end), Fill::QuoteBar);
         end + GAP
     }
 

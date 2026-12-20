@@ -49,6 +49,7 @@ impl App {
             chars: 0,
             text_items: Vec::new(),
             link_names: Vec::new(),
+            headings: Vec::new(),
         };
         let (anchors, height) = lay_out_nodes(&mut b, &nodes, width);
         store_layout(&mut self.preview, b, anchors, height);
@@ -86,7 +87,8 @@ impl App {
     fn paint_preview_items(&mut self, area: RectF, off_y: f32) {
         let pal = &self.look.pal;
         let s = &mut self.surface;
-        for it in &self.preview.items {
+        let sel_fill = if self.focus == crate::app::Focus::Preview && self.focused { pal.selection } else { pal.selection_inactive };
+        for (i, it) in self.preview.items.iter().enumerate() {
             match it {
                 PItem::Fill { r, fill } => {
                     if r.b + off_y < area.t || r.t + off_y > area.b {
@@ -103,6 +105,9 @@ impl App {
                     let h = gfx::layout_metrics(layout).height;
                     if y + h + off_y < area.t || y + off_y > area.b {
                         continue;
+                    }
+                    for r in self.preview.selection_rects(i) {
+                        s.fill(RectF::new(area.l + x + r.l, y + off_y + r.t, area.l + x + r.r, y + off_y + r.b), sel_fill);
                     }
                     s.draw_layout(&self.dw, layout, area.l + x, y + off_y, *default, &self.look.slots);
                 }
@@ -157,17 +162,31 @@ impl App {
     pub fn open_preview_link(&mut self, i: usize) {
         let Some((_, url)) = self.preview.links.get(i) else { return };
         let url = url.clone();
-        if url.starts_with("http://") || url.starts_with("https://") || url.starts_with("mailto:") {
+        if is_web_link(&url) {
             crate::platform::shell_open(&url);
-        } else if !url.starts_with('#')
-            && let Some(dir) = self.doc().path.as_ref().and_then(|p| p.parent())
-        {
+        } else if let Some(anchor) = url.strip_prefix('#') {
+            self.scroll_to_heading(anchor);
+        } else if let Some(dir) = self.doc().path.as_ref().and_then(|p| p.parent()) {
             // A relative link: the file next to the document.
             let target = dir.join(url.split('#').next().unwrap_or(""));
             if target.is_file() {
                 self.open_path(&target, None);
             }
         }
+    }
+
+    /// Scrolls the preview, and the editor with it, to the heading with this anchor.
+    pub fn scroll_to_heading(&mut self, anchor: &str) {
+        let anchor = crate::markdown::link_anchor(anchor);
+        let Some(&(_, y, line)) = self.preview.headings.iter().find(|h| h.0 == anchor) else {
+            self.set_status(format!("There is no heading \"#{anchor}\" in this document."));
+            return;
+        };
+        let max_line = self.max_scroll();
+        self.doc_mut().view.scroll_line = (line as f64).min(max_line);
+        let page = self.geom.preview.map_or(0.0, |p| p.h());
+        self.preview.scroll = (y - PAD / 2.0).clamp(0.0, (self.preview.height - page).max(0.0));
+        self.invalidate();
     }
 
     /// Keys while the preview has focus (F6): scrolling, Tab between links, Enter to open one,
@@ -259,6 +278,11 @@ impl App {
     }
 }
 
+/// Whether a link opens in the browser (web and mail links) rather than as a file.
+pub fn is_web_link(url: &str) -> bool {
+    url.starts_with("http://") || url.starts_with("https://") || url.starts_with("mailto:")
+}
+
 /// Lays out the document's blocks down the pane. Returns the (source line, y) anchors of the
 /// top-level blocks and the height of the whole preview.
 fn lay_out_nodes(b: &mut Builder, nodes: &[markdown::Node], width: f32) -> (Vec<(usize, f32)>, f32) {
@@ -274,12 +298,17 @@ fn lay_out_nodes(b: &mut Builder, nodes: &[markdown::Node], width: f32) -> (Vec<
 
 /// Keeps what the builder laid out; links are new, so hover and focus are checked again.
 fn store_layout(p: &mut PreviewState, b: Builder, anchors: Vec<(usize, f32)>, height: f32) {
+    if p.text != b.text {
+        p.selection = (0, 0);
+    }
     p.text = b.text;
     p.text_items = b.text_items;
     p.link_names = b.link_names;
     p.items = b.items;
     p.links = b.links;
     p.anchors = anchors;
+    let unique = crate::markdown::unique_anchors(b.headings.iter().map(|h| h.0.clone()));
+    p.headings = b.headings.into_iter().zip(unique).map(|((_, y, line), anchor)| (anchor, y, line)).collect();
     p.height = height;
     p.hover_link = None;
     p.focus_link = p.focus_link.filter(|&i| i < p.links.len());

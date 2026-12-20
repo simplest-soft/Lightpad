@@ -62,3 +62,54 @@ pub fn parse(text: &str) -> Vec<Node> {
 pub fn plain(runs: &[Run]) -> String {
     runs.iter().map(|r| r.text.as_str()).collect()
 }
+
+/// The anchor GitHub gives a heading, as `#anchor` links use it: lower case, spaces as `-`,
+/// punctuation other than `-` and `_` dropped. Repeated headings get `-1`, `-2`, ... (see
+/// `unique_anchors`).
+pub fn heading_anchor(text: &str) -> String {
+    text.trim()
+        .chars()
+        .flat_map(char::to_lowercase)
+        .filter_map(|c| match c {
+            ' ' => Some('-'),
+            c if c.is_alphanumeric() || c == '-' || c == '_' => Some(c),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Anchors in document order, made unique the way GitHub does it: the second "Usage" heading
+/// is `usage-1`.
+pub fn unique_anchors(anchors: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut seen = std::collections::HashMap::<String, usize>::new();
+    anchors
+        .into_iter()
+        .map(|a| {
+            let n = seen.entry(a.clone()).or_insert(0);
+            let unique = if *n == 0 { a } else { format!("{a}-{n}") };
+            *n += 1;
+            unique
+        })
+        .collect()
+}
+
+/// A link's `#anchor` as text: `%XX` escapes decoded (`caf%C3%A9` is `café`) and lower case.
+pub fn link_anchor(fragment: &str) -> String {
+    let b = fragment.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        let hex = b.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok());
+        match (b[i], hex) {
+            (b'%', Some(v)) => {
+                out.push(v);
+                i += 3;
+            }
+            (c, _) => {
+                out.push(c);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).to_lowercase()
+}

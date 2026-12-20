@@ -99,11 +99,11 @@ impl App {
         if self.mouse.dragging_divider {
             return IDC_SIZEWE;
         }
-        if self.mouse.selecting {
+        if self.mouse.selecting || self.preview.dragging {
             return IDC_IBEAM;
         }
         match self.area_at(x, y) {
-            Area::Text | Area::Find(FindButton::FindField | FindButton::ReplaceField | FindButton::GotoField) | Area::Keys(KeysHit::Filter) => IDC_IBEAM,
+            Area::Text | Area::Preview | Area::Find(FindButton::FindField | FindButton::ReplaceField | FindButton::GotoField) | Area::Keys(KeysHit::Filter) => IDC_IBEAM,
             Area::Divider => IDC_SIZEWE,
             Area::PreviewLink(_) | Area::Status(_) => IDC_HAND,
             Area::Gutter => IDC_ARROW,

@@ -2,8 +2,10 @@
 
 mod blocks;
 mod pane;
+mod select;
 mod table;
 
+pub use pane::is_web_link;
 pub use table::column_widths;
 
 use crate::ui::gfx::{Color, Dw, RectF};
@@ -52,6 +54,12 @@ pub struct PreviewState {
     pub link_names: Vec<String>,
     /// The link with keyboard focus (index in `links`).
     pub focus_link: Option<usize>,
+    /// Selected text as (anchor, head) characters of `text`.
+    pub selection: (usize, usize),
+    /// A mouse drag is extending the selection.
+    pub dragging: bool,
+    /// (anchor, y, source line) of every heading, for `#anchor` links.
+    pub headings: Vec<(String, f32, usize)>,
     fonts: Option<PFonts>,
 }
 
@@ -65,6 +73,8 @@ impl PreviewState {
         self.items.clear();
         self.links.clear();
         self.anchors.clear();
+        self.headings.clear();
+        self.selection = (0, 0);
         self.fonts = None;
         self.valid = false;
     }
@@ -102,6 +112,18 @@ struct Builder<'a> {
     text_items: Vec<(usize, usize, usize)>,
     /// The text of each link rectangle.
     link_names: Vec<String>,
+    /// (anchor, y, source line) of each heading, anchors not yet made unique.
+    headings: Vec<(String, f32, usize)>,
+}
+
+impl Builder<'_> {
+    /// Inserts a fill under items laid out already, keeping `text_items` pointing at them.
+    fn insert_fill(&mut self, at: usize, r: RectF, fill: Fill) {
+        self.items.insert(at, PItem::Fill { r, fill });
+        for t in self.text_items.iter_mut().filter(|t| t.2 >= at) {
+            t.2 += 1;
+        }
+    }
 }
 
 fn make_fonts(dw: &Dw, mono: &str, zoom: f32, scale: f32) -> PFonts {

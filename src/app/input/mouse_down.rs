@@ -48,7 +48,10 @@ impl App {
             (Button::Left, Area::CompareButton(cb)) => self.compare_button(cb),
             (Button::Left, Area::CompareScroll) => self.press_compare_scroll(y),
             (Button::Left, Area::Divider) => self.press_divider(),
-            (Button::Left, Area::PreviewLink(i)) => self.open_preview_link(i),
+            (Button::Left, Area::PreviewLink(i)) => self.click_preview_link(i, ctrl),
+            (Button::Right, Area::PreviewLink(i)) => self.preview_link_menu(i),
+            (Button::Left, Area::Preview) => self.press_preview(x, y, count, shift),
+            (Button::Right, Area::Preview) => self.preview_context_menu(),
             (Button::Left, Area::VScroll) => self.press_vscroll(x, y),
             (Button::Left, Area::HScroll) => self.press_hscroll(x, y),
             (Button::Left, Area::Gutter) => self.press_gutter(click),
@@ -239,7 +242,7 @@ impl App {
         self.text_context_menu();
     }
 
-    fn capture(&mut self) {
+    pub(crate) fn capture(&mut self) {
         unsafe {
             SetCapture(self.hwnd);
         }
